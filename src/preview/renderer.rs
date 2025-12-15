@@ -262,6 +262,7 @@ impl<'a> ThumbnailRenderer<'a> {
     ///
     /// # Errors
     /// Returns an error if any X11 resource creation fails (window, pictures, pixmaps).
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         ctx: &AppContext<'a>,
         character_name: &str,
@@ -270,6 +271,8 @@ impl<'a> ThumbnailRenderer<'a> {
         x: i16,
         y: i16,
         dimensions: Dimensions,
+        custom_border_color: Option<&str>,
+        label: Option<&str>,
     ) -> Result<Self> {
         // Create window and setup properties
         let window = Self::create_window(ctx, character_name, x, y, dimensions)?;
@@ -322,6 +325,8 @@ impl<'a> ThumbnailRenderer<'a> {
             ctx.screen.root,
             dimensions,
             character_name,
+            custom_border_color,
+            label,
         )?;
 
         // Setup damage tracking
@@ -447,21 +452,31 @@ impl<'a> ThumbnailRenderer<'a> {
         character_name: &str,
         dimensions: Dimensions,
         focused: bool,
+        label: Option<&str>,
     ) -> Result<()> {
         self.overlay
-            .draw_border(character_name, dimensions, focused)
+            .draw_border(character_name, dimensions, focused, label)
     }
 
     /// Renders the "MINIMIZED" state overlay.
     ///
     /// Clears any existing border and draws the localized logic for minimized windows.
-    pub fn minimized(&self, character_name: &str, dimensions: Dimensions) -> Result<()> {
-        self.overlay.draw_minimized(character_name, dimensions)?;
+    pub fn minimized(&self, character_name: &str, dimensions: Dimensions, label: Option<&str>) -> Result<()> {
+        self.overlay.draw_minimized(character_name, dimensions, label)?;
         self.update(character_name, dimensions).context(format!(
             "Failed to update minimized display for '{}'",
             character_name
         ))?;
         Ok(())
+    }
+
+    /// Updates the visual settings (border color).
+    pub fn update_visuals(
+        &mut self,
+        character_name: &str,
+        custom_border_color: Option<&str>,
+    ) -> Result<()> {
+        self.overlay.update_visuals(character_name, custom_border_color)
     }
 
     /// Updates the text overlay with the character name.

@@ -147,22 +147,23 @@ pub fn check_and_create_window<'a>(
         daemon_config.profile.thumbnail_preserve_position_on_swap,
     );
 
-    // Get dimensions from CharacterSettings or use auto-detected defaults
-    let dimensions = if let Some(settings) = daemon_config.character_thumbnails.get(&character_name)
+    // Get dimensions/settings from CharacterSettings or use auto-detected defaults
+    let (dimensions, label, custom_border_color) = if let Some(settings) = daemon_config.character_thumbnails.get(&character_name)
     {
         // If dimensions are 0 (not yet saved), auto-detect
-        if settings.dimensions.width == 0 || settings.dimensions.height == 0 {
+        let dims = if settings.dimensions.width == 0 || settings.dimensions.height == 0 {
             let (w, h) = daemon_config
                 .default_thumbnail_size(ctx.screen.width_in_pixels, ctx.screen.height_in_pixels);
             Dimensions::new(w, h)
         } else {
             settings.dimensions
-        }
+        };
+        (dims, settings.label.clone(), settings.border_color.clone())
     } else {
         // Character not in settings yet - auto-detect
         let (w, h) = daemon_config
             .default_thumbnail_size(ctx.screen.width_in_pixels, ctx.screen.height_in_pixels);
-        Dimensions::new(w, h)
+        (Dimensions::new(w, h), None, None)
     };
 
     let mut thumbnail = Thumbnail::new(
@@ -172,6 +173,8 @@ pub fn check_and_create_window<'a>(
         ctx.font_renderer,
         position,
         dimensions,
+        label,
+        custom_border_color,
     )
     .context(format!(
         "Failed to create thumbnail for '{}' (window {})",
