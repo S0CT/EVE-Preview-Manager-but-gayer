@@ -44,6 +44,10 @@ pub struct Thumbnail<'a> {
     pub dimensions: Dimensions,
     pub current_position: Position, // Cached position for hit testing
 
+    // === Customization ===
+    pub label: Option<String>,
+    pub custom_border_color: Option<String>,
+
     // === Backend ===
     renderer: ThumbnailRenderer<'a>,
 }
@@ -67,6 +71,8 @@ impl<'a> Thumbnail<'a> {
         font_renderer: &'a FontRenderer,
         position: Option<Position>,
         dimensions: Dimensions,
+        label: Option<String>,
+        custom_border_color: Option<String>,
     ) -> Result<Self> {
         // Validate dimensions are non-zero
         if dimensions.width == 0 || dimensions.height == 0 {
@@ -106,7 +112,17 @@ impl<'a> Thumbnail<'a> {
         );
 
         let renderer =
-            ThumbnailRenderer::new(ctx, &character_name, src, font_renderer, x, y, dimensions)?;
+            ThumbnailRenderer::new(
+                ctx,
+                &character_name,
+                src,
+                font_renderer,
+                x,
+                y,
+                dimensions,
+                custom_border_color.as_deref(),
+                label.as_deref(),
+            )?;
 
         Ok(Self {
             character_name,
@@ -115,6 +131,8 @@ impl<'a> Thumbnail<'a> {
             input_state: InputState::default(),
             dimensions,
             current_position: Position::new(x, y),
+            label,
+            custom_border_color,
             renderer,
         })
     }
@@ -179,7 +197,7 @@ impl<'a> Thumbnail<'a> {
     /// Updates the thumbnail border based on focus state.
     pub fn border(&self, focused: bool) -> Result<()> {
         self.renderer
-            .border(&self.character_name, self.dimensions, focused)
+            .border(&self.character_name, self.dimensions, focused, self.label.as_deref())
     }
 
     /// Sets the thumbnail to "Minimized" state and renders the localized overlay.
@@ -189,7 +207,7 @@ impl<'a> Thumbnail<'a> {
         // If hidden, the rendering will happen next time update() is called after reveal
         if self.is_visible() {
             self.renderer
-                .minimized(&self.character_name, self.dimensions)?;
+                .minimized(&self.character_name, self.dimensions, self.label.as_deref())?;
         }
         Ok(())
     }
@@ -206,7 +224,7 @@ impl<'a> Thumbnail<'a> {
         match self.state {
             ThumbnailState::Minimized => {
                 self.renderer
-                    .minimized(&self.character_name, self.dimensions)?;
+                    .minimized(&self.character_name, self.dimensions, self.label.as_deref())?;
             }
             _ => {
                 self.renderer
@@ -274,11 +292,37 @@ impl<'a> Thumbnail<'a> {
                     "Failed to resize after character change to '{}'",
                     self.character_name
                 ))?;
+
+            self.label = settings.label;
+            self.custom_border_color = settings.border_color;
+        } else {
+             self.label = None;
+             self.custom_border_color = None;
         }
 
-        // Force update of name (and implicit repaint if visible)
+        // Note: We might need to recreate the renderer if the custom border color changed
+        // efficiently, but for now assuming update_name handles text/label changes is fine,
+        // however border color is baked into renderer's resources.
+        // For dynamic border color updates, we might need a more involved update or full recreation.
+        // For now, let's assume `set_character_name` is mostly for full context switches where
+        // recreation of renderer happens or isn't needed if settings didn't change color.
+        // Actually, `update_name` handles the overlay repaint, but if border color changed,
+        // the `OverlayRenderer` holds a `border_fill` picture which is solid color.
+        // `OverlayRenderer` would need to be updated.
+        // Given that `set_character_name` is called during login/swap, let's just trigger a full update
+        // of visual properties if we can, or accept that a full rebuild might be needed for color changes.
+
+        // Update visual resources (custom border color)
+        // This handles cases where character A (custom color) swaps with character B (different/no custom color)
+        // without destroying the underlying window/renderer.
         self.renderer
-            .update_name(&self.character_name, self.dimensions)
+            .update_visuals(&self.character_name, self.custom_border_color.as_deref())
+            .context(format!("Failed to update visual settings for '{}'", self.character_name))?;
+
+        // Force update of name (and implicit repaint if visible)
+        let display_name = self.label.clone().unwrap_or(self.character_name.clone());
+        self.renderer
+            .update_name(&display_name, self.dimensions)
             .context(format!(
                 "Failed to update name overlay to '{}'",
                 self.character_name

@@ -160,13 +160,19 @@ impl Default for ThumbnailState {
 }
 
 /// Per-character settings: position and thumbnail dimensions
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CharacterSettings {
     pub x: i16,
     pub y: i16,
     /// Thumbnail dimensions (0 = use auto-detect)
     #[serde(flatten)]
     pub dimensions: Dimensions,
+    /// Custom display label (overrides character name)
+    #[serde(default)]
+    pub label: Option<String>,
+    /// Custom border color (overrides profile default)
+    #[serde(default)]
+    pub border_color: Option<String>,
 }
 
 impl CharacterSettings {
@@ -175,6 +181,8 @@ impl CharacterSettings {
             x,
             y,
             dimensions: Dimensions::new(width, height),
+            label: None,
+            border_color: None,
         }
     }
 

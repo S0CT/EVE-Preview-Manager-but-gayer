@@ -137,7 +137,7 @@ fn handle_create_notify(ctx: &mut EventContext, event: CreateNotifyEvent) -> Res
                     .daemon_config
                     .character_thumbnails
                     .get(&thumbnail.character_name)
-                    .copied()
+                    .cloned()
                     .unwrap_or_else(|| {
                         crate::types::CharacterSettings::new(
                             geom.x,
@@ -676,7 +676,7 @@ pub fn handle_event(ctx: &mut EventContext, event: Event) -> Result<()> {
                         // Update memory
                         ctx.daemon_config
                             .character_thumbnails
-                            .insert(new_character_name.to_string(), settings);
+                            .insert(new_character_name.to_string(), settings.clone());
 
                         // Persist to disk
                         if ctx.daemon_config.profile.thumbnail_auto_save_position {
@@ -686,7 +686,7 @@ pub fn handle_event(ctx: &mut EventContext, event: Event) -> Result<()> {
                             ))?;
                         } else {
                             ctx.daemon_config
-                                .save_new_character(new_character_name, settings)
+                                .save_new_character(new_character_name, settings.clone())
                                 .context(format!(
                                     "Failed to safe-save config after character login '{}'",
                                     new_character_name
@@ -697,7 +697,7 @@ pub fn handle_event(ctx: &mut EventContext, event: Event) -> Result<()> {
                     };
 
                     // Update session state
-                    if let Some(settings) = final_settings {
+                    if let Some(ref settings) = final_settings {
                         ctx.session_state.update_window_position(
                             event.window,
                             settings.x,
@@ -707,7 +707,7 @@ pub fn handle_event(ctx: &mut EventContext, event: Event) -> Result<()> {
 
                     // Update thumbnail (moves/resizes to new settings)
                     thumbnail
-                        .set_character_name(new_character_name.to_string(), final_settings)
+                        .set_character_name(new_character_name.to_string(), final_settings.clone())
                         .context(format!(
                             "Failed to update thumbnail after character change from '{}'",
                             old_name
@@ -785,7 +785,7 @@ pub fn handle_event(ctx: &mut EventContext, event: Event) -> Result<()> {
                                 .daemon_config
                                 .character_thumbnails
                                 .get(&thumbnail.character_name)
-                                .copied()
+                                .cloned()
                                 .unwrap_or_else(|| {
                                     crate::types::CharacterSettings::new(
                                         geom.x,

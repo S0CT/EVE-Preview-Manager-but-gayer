@@ -16,6 +16,7 @@ pub struct CycleOrderSettingsState {
     editor_mode: EditorMode,
     show_add_characters_popup: bool,
     character_selections: std::collections::HashMap<String, bool>,
+    editing_character: Option<String>,
 }
 
 impl CycleOrderSettingsState {
@@ -25,6 +26,7 @@ impl CycleOrderSettingsState {
             editor_mode: EditorMode::DragDrop,
             show_add_characters_popup: false,
             character_selections: std::collections::HashMap::new(),
+            editing_character: None,
         }
     }
 
@@ -93,7 +95,93 @@ pub fn ui(
         render_add_characters_modal(ui.ctx(), profile, state, &mut changed);
     }
 
+    if let Some(char_name) = &state.editing_character {
+        let char_name = char_name.clone();
+        render_character_details_modal(ui.ctx(), profile, state, &char_name, &mut changed);
+    }
+
     changed
+}
+
+fn render_character_details_modal(
+    ctx: &egui::Context,
+    profile: &mut Profile,
+    state: &mut CycleOrderSettingsState,
+    char_name: &str,
+    changed: &mut bool,
+) {
+    let mut open = true;
+    egui::Window::new(format!("Details: {}", char_name))
+        .open(&mut open)
+        .collapsible(false)
+        .resizable(false)
+        .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+        .show(ctx, |ui| {
+            if let Some(settings) = profile.character_thumbnails.get_mut(char_name) {
+                ui.set_min_width(300.0);
+
+                // Label editing
+                ui.horizontal(|ui| {
+                    ui.label("Custom Label:");
+                    let mut label = settings.label.clone().unwrap_or_default();
+                    if ui.text_edit_singleline(&mut label).changed() {
+                        settings.label = if label.trim().is_empty() {
+                            None
+                        } else {
+                            Some(label)
+                        };
+                        *changed = true;
+                    }
+                });
+                ui.label(
+                    egui::RichText::new("Overrides the character name in the thumbnail")
+                        .small()
+                        .weak(),
+                );
+
+                ui.add_space(ITEM_SPACING);
+
+                // Border color editing
+                ui.horizontal(|ui| {
+                    ui.label("Custom Border Color:");
+                    let mut color_str = settings.border_color.clone().unwrap_or_default();
+                    if ui.text_edit_singleline(&mut color_str).changed() {
+                        if color_str.trim().is_empty() {
+                            settings.border_color = None;
+                        } else {
+                            settings.border_color = Some(color_str.clone());
+                        }
+                        *changed = true;
+                    }
+
+                    // Helper to parse/format color
+                    let mut current_color = if let Some(ref c) = settings.border_color {
+                        crate::gui::components::visual_settings::parse_hex_color(c)
+                            .unwrap_or(egui::Color32::TRANSPARENT)
+                    } else {
+                        // Use default if not set
+                        crate::gui::components::visual_settings::parse_hex_color(
+                            &profile.thumbnail_border_color,
+                        )
+                        .unwrap_or(egui::Color32::RED)
+                    };
+
+                    if ui.color_edit_button_srgba(&mut current_color).changed() {
+                        settings.border_color = Some(
+                            crate::gui::components::visual_settings::format_hex_color(
+                                current_color,
+                            ),
+                        );
+                        *changed = true;
+                    }
+                });
+                ui.label(egui::RichText::new("Overrides the profile border color").small().weak());
+            }
+        });
+
+    if !open {
+        state.editing_character = None;
+    }
 }
 
 fn render_add_characters_modal(
@@ -363,6 +451,11 @@ fn render_unified_cycle_group_tab(
                                                 profile.hotkey_backend,
                                             );
                                         }
+                                    }
+
+                                    // Details button
+                                    if ui.small_button("⚙").on_hover_text("Edit Label & Colors").clicked() {
+                                        state.editing_character = Some(character.clone());
                                     }
                                 },
                             );

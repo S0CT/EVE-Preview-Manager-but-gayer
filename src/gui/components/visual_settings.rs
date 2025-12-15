@@ -199,7 +199,7 @@ pub fn ui(ui: &mut egui::Ui, profile: &mut Profile, state: &mut VisualSettingsSt
 
 /// Parse hex color string - supports both #RRGGBB and #AARRGGBB formats.
 /// Returns a Color32 if parsing succeeds, treating 6-digit hex as full-opacity RGB.
-fn parse_hex_color(hex: &str) -> Result<egui::Color32, ()> {
+pub fn parse_hex_color(hex: &str) -> Result<egui::Color32, ()> {
     let hex = hex.trim_start_matches('#');
 
     match hex.len() {
@@ -223,7 +223,7 @@ fn parse_hex_color(hex: &str) -> Result<egui::Color32, ()> {
 }
 
 /// Format egui Color32 to hex string (#AARRGGBB or #RRGGBB)
-fn format_hex_color(color: egui::Color32) -> String {
+pub fn format_hex_color(color: egui::Color32) -> String {
     if color.a() == 255 {
         // Full opacity - use shorter RGB format
         format!("#{:02X}{:02X}{:02X}", color.r(), color.g(), color.b())

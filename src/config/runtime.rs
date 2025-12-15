@@ -154,7 +154,7 @@ impl DaemonConfig {
         let profile_positions = &mut profile_config.profiles[profile_idx].character_thumbnails;
         for (char_name, char_settings) in &self.character_thumbnails {
             if !char_name.is_empty() {
-                profile_positions.insert(char_name.clone(), *char_settings);
+                profile_positions.insert(char_name.clone(), char_settings.clone());
             }
         }
 
@@ -215,7 +215,7 @@ impl DaemonConfig {
                 height = settings.dimensions.height,
                 "Moving and resizing to saved settings for character"
             );
-            return Ok(Some(*settings));
+            return Ok(Some(settings.clone()));
         }
 
         Ok(None)
